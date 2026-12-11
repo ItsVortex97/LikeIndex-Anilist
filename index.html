@@ -1,0 +1,893 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#151313">
+  <meta name="description" content="Find your most-liked AniList activity.">
+  <title>LikeIndex</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111214;
+      --panel: #191a1d;
+      --panel2: #222429;
+      --line: #303238;
+      --text: #e7e8eb;
+      --muted: #a1a4ab;
+      --dim: #777b84;
+      --accent: #a9bad1;
+      --accent-hover: #c1cfe0;
+      --accent-ink: #14171c;
+      --green: #91b9a0;
+      --yellow: #d3bb83;
+      --danger: #d99a9a;
+      --error-bg: #2b2022;
+      --error-line: #503337;
+      --info-bg: #202a24;
+      --info-line: #35483a;
+      --warning-bg: #2c281f;
+      --warning-line: #51472f;
+    }
+
+    body[data-theme="light"] {
+      color-scheme: light;
+      --bg: #f3f3f0;
+      --panel: #ffffff;
+      --panel2: #e9e9e5;
+      --line: #d5d5cf;
+      --text: #252621;
+      --muted: #65675f;
+      --dim: #888a82;
+      --accent: #49627f;
+      --accent-hover: #334d6b;
+      --accent-ink: #ffffff;
+      --green: #477a58;
+      --yellow: #92733b;
+      --danger: #a34848;
+      --error-bg: #f7eaea;
+      --error-line: #e5c7c7;
+      --info-bg: #eaf3ec;
+      --info-line: #c9dfce;
+      --warning-bg: #f5f0e2;
+      --warning-line: #e1d4b2;
+    }
+
+    * { box-sizing: border-box; }
+    html { min-width: 320px; background: var(--bg); }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.45 Arial, Helvetica, sans-serif;
+    }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    a { color: inherit; }
+    .shell { width: min(100% - 32px, 760px); margin: 0 auto; }
+
+    header { border-bottom: 1px solid var(--line); }
+    .topbar {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 9px; text-decoration: none; }
+    .brand-mark { color: var(--accent); font-size: 19px; font-weight: bold; }
+    .brand-name { font-size: 17px; font-weight: bold; }
+    .theme-button {
+      width: 35px;
+      height: 35px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 17px;
+    }
+    .theme-button:hover { background: var(--panel2); }
+
+    main { padding: 34px 0 58px; }
+    .intro { margin-bottom: 19px; }
+    h1 { margin: 0; font-size: clamp(25px, 5vw, 32px); line-height: 1.15; letter-spacing: -.8px; }
+    .accent-text { color: var(--accent); }
+
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; }
+    .auth-panel { padding: 19px; }
+    .button {
+      min-height: 40px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: bold;
+    }
+    .button-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+    .button-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .button-secondary:hover, .button-danger:hover { border-color: var(--dim); }
+    .button-danger { color: var(--danger); background: transparent; }
+    .button:disabled { opacity: .5; cursor: not-allowed; }
+    .button-wide { width: 100%; }
+    .privacy-note { margin: 10px 0 0; color: var(--dim); font-size: 10px; }
+
+    .profile-panel {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+    }
+    .profile-info { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .avatar { width: 35px; height: 35px; border-radius: 50%; object-fit: cover; background: var(--panel2); }
+    .profile-link { color: var(--text); font-size: 12px; text-decoration: none; }
+    .profile-link:hover, .activity-link:hover { color: var(--accent-hover); }
+    .profile-actions .button { min-height: 32px; font-size: 11px; }
+
+    .workspace { width: 100%; }
+    .scan-panel { padding: 17px; }
+    .scan-options { margin: 0 0 13px; }
+    .check-row { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; cursor: pointer; }
+    .check-row input { width: 14px; height: 14px; margin: 0; accent-color: var(--accent); }
+    .scan-actions { display: flex; gap: 8px; }
+    .scan-actions .button-primary { flex: 1; }
+
+    .progress-area { display: none; margin-top: 15px; }
+    .progress-area.visible { display: block; }
+    .progress-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 7px; font-size: 11px; }
+    #progressStats { color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+    .progress-track { height: 5px; overflow: hidden; background: var(--panel2); border-radius: 5px; }
+    .progress-bar { width: 30%; height: 100%; background: var(--accent); animation: progress-drift 1.5s ease-in-out infinite alternate; }
+    @keyframes progress-drift { from { transform: translateX(-45%); } to { transform: translateX(260%); } }
+
+    .notice { display: none; margin-top: 11px; padding: 9px 11px; border-radius: 6px; font-size: 11px; }
+    .notice.visible { display: block; }
+    .notice.error { color: var(--danger); background: var(--error-bg); border: 1px solid var(--error-line); }
+    .notice.info { color: var(--green); background: var(--info-bg); border: 1px solid var(--info-line); }
+    .notice.warning { color: var(--yellow); background: var(--warning-bg); border: 1px solid var(--warning-line); }
+
+    .results { display: none; margin-top: 22px; }
+    .results.visible { display: block; }
+    .results-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+    .results-heading h2 { margin: 0; font-size: 19px; }
+    .scan-date { color: var(--dim); font-size: 10px; }
+    .result-stats { display: flex; flex-wrap: wrap; gap: 8px 20px; padding: 10px 0 12px; margin-bottom: 11px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+    .stat-card { display: flex; align-items: baseline; gap: 5px; }
+    .stat-label { color: var(--muted); font-size: 10px; }
+    .stat-value { font-size: 16px; font-weight: bold; font-variant-numeric: tabular-nums; }
+    .winner-card { padding: 15px; margin-bottom: 11px; }
+    .winner-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+    .winner-label { color: var(--accent); font-size: 11px; font-weight: bold; }
+    .like-number { color: var(--accent); font-size: 12px; font-weight: bold; white-space: nowrap; }
+    .activity-type { display: inline-block; color: var(--muted); font-size: 10px; }
+    .activity-preview { margin: 8px 0 10px; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .activity-meta { display: flex; flex-wrap: wrap; gap: 7px 12px; color: var(--dim); font-size: 10px; }
+    .activity-link { color: var(--accent); font-size: 11px; text-decoration: none; }
+    .leaderboard { overflow: hidden; }
+    .leaderboard-header { padding: 11px 13px; border-bottom: 1px solid var(--line); }
+    .leaderboard-header h3 { margin: 0; font-size: 13px; }
+    .rank-row { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 11px 13px; border-bottom: 1px solid var(--line); }
+    .rank-row:last-child { border-bottom: 0; }
+    .rank-number { color: var(--dim); font-size: 11px; text-align: center; }
+    .rank-main { min-width: 0; }
+    .rank-topline { display: flex; align-items: center; gap: 8px; }
+    .rank-preview { margin-top: 3px; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+    .rank-right { text-align: right; }
+    .rank-likes { font-size: 12px; font-weight: bold; font-variant-numeric: tabular-nums; }
+    .rank-date { margin-top: 2px; color: var(--dim); font-size: 10px; }
+    .empty { padding: 18px; color: var(--muted); text-align: center; font-size: 12px; }
+    .hidden { display: none !important; }
+    button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .site-footer {
+      margin-top: 25px;
+      padding-top: 13px;
+      color: var(--dim);
+      font-size: 10px;
+      text-align: center;
+    }
+    .footer-author {
+      padding: 0 1px;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      font: inherit;
+      font-weight: bold;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      cursor: pointer;
+    }
+    .author-dialog {
+      width: min(360px, calc(100% - 28px));
+      max-width: 360px;
+      margin: auto;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--text);
+      box-shadow: 0 12px 45px rgba(0, 0, 0, .28);
+    }
+    .author-dialog::backdrop { background: rgba(0, 0, 0, .58); }
+    .author-card { position: relative; padding: 23px; }
+    .author-close {
+      position: absolute;
+      top: 10px;
+      right: 11px;
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+      background: var(--panel2);
+      color: var(--muted);
+      font-size: 19px;
+      line-height: 1;
+    }
+    .author-eyebrow { margin: 0 0 5px; color: var(--dim); font-size: 10px; }
+    .author-title { margin: 0; font-size: 23px; }
+    .author-description { margin: 5px 0 17px; color: var(--muted); font-size: 12px; }
+    .author-links { display: grid; gap: 8px; }
+    .author-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 11px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--panel2);
+      font-size: 12px;
+      text-decoration: none;
+    }
+    .author-link:hover { border-color: var(--accent); }
+    .author-link span { color: var(--muted); }
+    .author-link strong { color: var(--accent); font-size: 11px; }
+    .author-note { margin: 16px 0 0; color: var(--dim); font-size: 10px; }
+    .author-close:focus-visible, .footer-author:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    @media (max-width: 560px) {
+      .shell { width: calc(100% - 22px); }
+      main { padding-top: 27px; }
+      .auth-panel, .scan-panel { padding: 15px; }
+      .profile-panel { align-items: flex-start; }
+      .profile-actions .button { min-height: 30px; }
+      .rank-row { grid-template-columns: 19px minmax(0, 1fr) auto; gap: 7px; padding: 10px; }
+      .result-stats { gap: 8px 13px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="shell topbar">
+      <a class="brand" href="./" aria-label="LikeIndex home">
+        <span class="brand-mark">/</span>
+        <span class="brand-name">LikeIndex</span>
+      </a>
+      <button id="themeButton" class="theme-button" type="button" aria-label="Switch to light mode" title="Switch to light mode">☀</button>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="intro">
+      <h1>Find your most <span class="accent-text">liked</span> activity.</h1>
+    </section>
+
+    <section id="authPanel" class="panel auth-panel">
+      <button id="loginButton" class="button button-primary button-wide" type="button">Connect AniList</button>
+      <div id="authNotice" class="notice" role="status"></div>
+      <p class="privacy-note">Token stays in this tab.</p>
+    </section>
+
+    <section id="appPanel" class="hidden">
+      <div class="panel profile-panel">
+        <div class="profile-info">
+          <img id="profileAvatar" class="avatar" alt="" src="">
+          <a id="profileLink" class="profile-link" href="https://anilist.co" target="_blank" rel="noopener noreferrer">AniList</a>
+        </div>
+        <div class="profile-actions">
+          <button id="logoutButton" class="button button-danger" type="button">Log out</button>
+        </div>
+      </div>
+
+      <div class="workspace">
+        <section class="panel scan-panel">
+          <div class="scan-options">
+            <label class="check-row" for="includeMessages">
+              <input id="includeMessages" type="checkbox" checked>
+              <span>Include messages sent to other users</span>
+            </label>
+          </div>
+          <div class="scan-actions">
+            <button id="scanButton" class="button button-primary" type="button">Scan all activities</button>
+            <button id="stopButton" class="button button-secondary hidden" type="button">Stop</button>
+          </div>
+          <div id="progressArea" class="progress-area" aria-live="polite">
+            <div class="progress-top"><span id="progressLabel">Preparing scan…</span><span id="progressStats">0 activities · 0 pages</span></div>
+            <div class="progress-track"><div class="progress-bar"></div></div>
+          </div>
+          <div id="notice" class="notice" role="status"></div>
+        </section>
+
+        <section id="results" class="results" aria-live="polite">
+          <div class="results-heading">
+            <div>
+              <h2>Results</h2>
+            </div>
+            <span class="scan-date" id="scanDateLabel">Scan complete</span>
+          </div>
+          <div class="result-stats">
+            <div class="stat-card"><span id="statActivities" class="stat-value">0</span><span class="stat-label">activities</span></div>
+            <div class="stat-card"><span id="statLikes" class="stat-value">0</span><span class="stat-label">total likes</span></div>
+            <div class="stat-card"><span id="statHighest" class="stat-value">0</span><span class="stat-label">most likes</span></div>
+          </div>
+          <div id="winnerCard" class="panel winner-card"></div>
+          <div class="panel leaderboard">
+            <div class="leaderboard-header"><h3>Top 10</h3></div>
+            <div id="leaderboardRows"></div>
+          </div>
+        </section>
+      </div>
+    </section>
+    <footer class="site-footer">
+      Unnecessarily made by <button id="authorButton" class="footer-author" type="button">Wraith</button>.
+      you're welcome.
+    </footer>
+  </main>
+
+  <dialog id="authorDialog" class="author-dialog" aria-labelledby="authorTitle">
+    <div class="author-card">
+      <button id="authorClose" class="author-close" type="button" aria-label="Close profile">×</button>
+      <p class="author-eyebrow">oh, it's me.</p>
+      <h2 id="authorTitle" class="author-title">Wraith</h2>
+      <p class="author-description">professional unnecessary project enjoyer</p>
+      <div class="author-links">
+        <a class="author-link" href="https://github.com/ItsVortex97" target="_blank" rel="noopener noreferrer">
+          <span>GitHub</span><strong>ItsVortex97 ↗</strong>
+        </a>
+        <a class="author-link" href="https://anilist.co/user/Aceez/" target="_blank" rel="noopener noreferrer">
+          <span>AniList</span><strong>Aceez ↗</strong>
+        </a>
+      </div>
+      <p class="author-note">made with too much free time. </p>
+    </div>
+  </dialog>
+
+  <script>
+    // these are the things that don't change, like the laws of physics or the speed of light.    
+    const CLIENT_ID = "59755";
+    const THEME_KEY = "likeindex_theme";
+    const API_URL = "https://graphql.anilist.co";
+    const PER_PAGE = 50;
+    const MAX_PAGES_PER_WINDOW = 100;
+    const REQUEST_GAP_MS = 2200;
+    const TOKEN_KEY = "likeindex_anilist_token";
+
+    const elements = {
+      authPanel: document.getElementById("authPanel"),
+      authNotice: document.getElementById("authNotice"),
+      themeButton: document.getElementById("themeButton"),
+      appPanel: document.getElementById("appPanel"),
+      loginButton: document.getElementById("loginButton"),
+      logoutButton: document.getElementById("logoutButton"),
+      scanButton: document.getElementById("scanButton"),
+      stopButton: document.getElementById("stopButton"),
+      profileAvatar: document.getElementById("profileAvatar"),
+      profileLink: document.getElementById("profileLink"),
+      includeMessages: document.getElementById("includeMessages"),
+      progressArea: document.getElementById("progressArea"),
+      progressLabel: document.getElementById("progressLabel"),
+      progressStats: document.getElementById("progressStats"),
+      notice: document.getElementById("notice"),
+      results: document.getElementById("results"),
+      statActivities: document.getElementById("statActivities"),
+      statLikes: document.getElementById("statLikes"),
+      statHighest: document.getElementById("statHighest"),
+      winnerCard: document.getElementById("winnerCard"),
+      leaderboardRows: document.getElementById("leaderboardRows"),
+      scanDateLabel: document.getElementById("scanDateLabel")
+    };
+
+    // okay, globals. the junk drawer of javascript.
+    let accessToken = sessionStorage.getItem(TOKEN_KEY);
+    let viewer = null;
+    let scanController = null;
+    let lastRequestAt = 0;
+    let totalPages = 0;
+    let scannedCount = 0;
+    let currentStage = "";
+    // a map so we don't count the same activity twice
+    let activitiesById = new Map();
+
+    // graphql, my old enemy. at least it has curly braces.
+    const VIEWER_QUERY = `
+      query {
+        Viewer {
+          id
+          name
+          siteUrl
+          avatar { medium }
+        }
+      }
+    `;
+
+    // asking for all the activity flavours. give me the whole buffet.
+    const ACTIVITIES_QUERY = `
+      query LikeIndexActivities(
+        $page: Int!
+        $perPage: Int!
+        $userId: Int
+        $messengerId: Int
+        $createdAtGreater: Int
+        $createdAtLesser: Int
+      ) {
+        Page(page: $page, perPage: $perPage) {
+          pageInfo { hasNextPage }
+          activities(
+            userId: $userId
+            messengerId: $messengerId
+            createdAt_greater: $createdAtGreater
+            createdAt_lesser: $createdAtLesser
+            sort: [ID_DESC]
+          ) {
+            ... on TextActivity {
+              id
+              type
+              likeCount
+              createdAt
+              siteUrl
+              text(asHtml: false)
+              user { id name }
+            }
+            ... on ListActivity {
+              id
+              type
+              likeCount
+              createdAt
+              siteUrl
+              status
+              progress
+              user { id name }
+              media {
+                type
+                title { userPreferred }
+              }
+            }
+            ... on MessageActivity {
+              id
+              type
+              likeCount
+              createdAt
+              siteUrl
+              isPrivate
+              message(asHtml: false)
+              messenger { id name }
+              recipient { id name }
+            }
+          }
+        }
+      }
+    `;
+
+    function showNotice(message, type = "info") {
+      elements.notice.textContent = message;
+      elements.notice.className = `notice visible ${type}`;
+    }
+
+    function showAuthNotice(message, type = "info") {
+      elements.authNotice.textContent = message;
+      elements.authNotice.className = `notice visible ${type}`;
+    }
+
+    function hideAuthNotice() {
+      elements.authNotice.textContent = "";
+      elements.authNotice.className = "notice";
+    }
+
+    // make the little error box go away. shoo.
+    function hideNotice() {
+      elements.notice.textContent = "";
+      elements.notice.className = "notice";
+    }
+
+    function setProgress(label) {
+      elements.progressArea.classList.add("visible");
+      elements.progressLabel.textContent = label;
+      elements.progressStats.textContent = `${scannedCount.toLocaleString()} scanned · ${totalPages.toLocaleString()} pages`;
+    }
+
+    // nap time. very important. do not wake it up too early.
+    function sleep(ms, signal) {
+      return new Promise((resolve, reject) => {
+        if (signal?.aborted) return reject(new DOMException("Scan stopped.", "AbortError"));
+        const cleanup = () => signal?.removeEventListener("abort", onAbort);
+        const timer = setTimeout(() => { cleanup(); resolve(); }, ms);
+        const onAbort = () => {
+          clearTimeout(timer);
+          cleanup();
+          reject(new DOMException("Scan stopped.", "AbortError"));
+        };
+        signal?.addEventListener("abort", onAbort, { once: true });
+      });
+    }
+
+    // anilist gets grumpy when we poke it too fast. honestly, relatable.
+    async function waitForRequestSlot(signal) {
+      const wait = Math.max(0, REQUEST_GAP_MS - (Date.now() - lastRequestAt));
+      if (wait) await sleep(wait, signal);
+    }
+
+    // one request at a time. we are polite guests in anilist's house.
+    async function apiRequest(query, variables = {}, signal) {
+      await waitForRequestSlot(signal);
+      lastRequestAt = Date.now();
+      let response;
+      try {
+        // put the little authorization hat on if we actually have a token
+        response = await fetch(API_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            ...(accessToken ? { "Authorization": `Bearer ${accessToken}` } : {})
+          },
+          body: JSON.stringify({ query, variables }),
+          signal
+        });
+      } catch (error) {
+        if (error.name === "AbortError") throw error;
+        throw new Error("Could not connect to AniList. Check your internet connection and try again.");
+      }
+
+      // API said "not so fast, buckaroo"
+      if (response.status === 429) {
+        const retryAfter = Number(response.headers.get("Retry-After")) || 60;
+        throw new Error(`AniList rate limit reached. Please wait about ${retryAfter} seconds before scanning again.`);
+      }
+
+      let payload;
+      try { payload = await response.json(); }
+      catch { throw new Error("AniList returned an unreadable response. Please try again later."); }
+
+      if (!response.ok || payload.errors?.length) {
+        const detail = payload.errors?.map(item => item.message).filter(Boolean).join(" ") || `HTTP ${response.status}`;
+        throw new Error(`AniList API error: ${detail}`);
+      }
+      if (!payload.data) throw new Error("AniList returned no data. Please try again.");
+      return payload.data;
+    }
+
+    function readOAuthResponse() {
+      if (!location.hash) return { token: null, error: null };
+      const params = new URLSearchParams(location.hash.slice(1));
+      const token = params.get("access_token");
+      const error = params.get("error");
+      if (token || error) {
+        // get this token out of the url
+        history.replaceState(null, document.title, location.pathname + location.search);
+      }
+      return { token, error };
+    }
+
+    function beginAuthorization() {
+      if (!CLIENT_ID || CLIENT_ID === "59755") {
+      const authUrl = new URL("https://anilist.co/api/v2/oauth/authorize");
+      authUrl.searchParams.set("client_id", CLIENT_ID);
+      authUrl.searchParams.set("response_type", "token");
+      location.href = authUrl.toString();
+    }
+  }
+
+    // checking who showed up with the token.
+    async function loadViewer() {
+      try {
+        const data = await apiRequest(VIEWER_QUERY);
+        viewer = data.Viewer;
+        if (!viewer) throw new Error("AniList did not return the signed-in user.");
+        showApp();
+      } catch (error) {
+        sessionStorage.removeItem(TOKEN_KEY);
+        accessToken = null;
+        viewer = null;
+        elements.appPanel.classList.add("hidden");
+        elements.authPanel.classList.remove("hidden");
+        showAuthNotice(error.message, "error");
+      }
+    }
+
+    function showApp() {
+      elements.authPanel.classList.add("hidden");
+      elements.appPanel.classList.remove("hidden");
+      elements.profileLink.href = viewer.siteUrl || `https://anilist.co/user/${encodeURIComponent(viewer.name)}/`;
+      elements.profileLink.textContent = `@${viewer.name}`;
+      elements.profileAvatar.src = viewer.avatar?.medium || "";
+      elements.profileAvatar.alt = `${viewer.name}'s avatar`;
+      hideNotice();
+      hideAuthNotice();
+    }
+
+    // bye bye
+    function logout() {
+      stopScan();
+      sessionStorage.removeItem(TOKEN_KEY);
+      accessToken = null;
+      viewer = null;
+      activitiesById.clear();
+      elements.appPanel.classList.add("hidden");
+      elements.authPanel.classList.remove("hidden");
+      elements.progressArea.classList.remove("visible");
+      elements.results.classList.remove("visible");
+      hideNotice();
+      hideAuthNotice();
+    }
+
+    // API soup goes in here. hopefully it comes out as a normal object.
+    function normalizeActivity(activity) {
+      // private messages stay private. yes we are nosy, but not THAT nosy.
+      let kind = "Activity";
+      let preview = "";
+      let author = "";
+      let secondary = "";
+      let isPrivate = false;
+
+      if (activity.type === "TEXT") {
+        kind = "Text post";
+        preview = activity.text || "(Empty text activity)";
+        author = activity.user?.name || viewer.name;
+      } else if (activity.type === "ANIME_LIST" || activity.type === "MANGA_LIST") {
+        kind = activity.type === "ANIME_LIST" ? "Anime update" : "Manga update";
+        const mediaTitle = activity.media?.title?.userPreferred || "List update";
+        const state = activity.status || "updated";
+        preview = `${state}${activity.progress ? ` · ${activity.progress}` : ""} — ${mediaTitle}`;
+        author = activity.user?.name || viewer.name;
+      } else if (activity.type === "MESSAGE") {
+        kind = "Message";
+        isPrivate = Boolean(activity.isPrivate);
+        const recipient = activity.recipient?.name || "another user";
+        secondary = `To ${recipient}`;
+        preview = isPrivate ? `Private message to ${recipient}` : (activity.message || `Message to ${recipient}`);
+        author = activity.messenger?.name || viewer.name;
+      }
+
+      return {
+        id: activity.id,
+        type: activity.type,
+        kind,
+        preview: String(preview).replace(/\s+/g, " ").trim(),
+        author,
+        secondary,
+        isPrivate,
+        likes: Number(activity.likeCount) || 0,
+        createdAt: Number(activity.createdAt) || 0,
+        siteUrl: activity.siteUrl || `https://anilist.co/activity/${activity.id}`
+      };
+    }
+
+    // scan a date range. if it gets chunky, cut it in half like a sandwich.
+    async function scanWindow(source, lower, upper, depth = 0) {
+      const signal = scanController.signal;
+      if (depth > 32) throw new Error("The activity history is too dense to split safely. Try again later or contact the project maintainer.");
+
+      let page = 1;
+      while (true) {
+        if (signal.aborted) throw new DOMException("Scan stopped.", "AbortError");
+        const variables = {
+          page,
+          perPage: PER_PAGE,
+          userId: source.kind === "user" ? source.id : null,
+          messengerId: source.kind === "messenger" ? source.id : null,
+          createdAtGreater: lower,
+          createdAtLesser: upper
+        };
+        const data = await apiRequest(ACTIVITIES_QUERY, variables, signal);
+        totalPages++;
+        const pageData = data.Page;
+        const pageActivities = pageData?.activities || [];
+
+        // add them to the pile. if it's already there, shoo.
+        for (const rawActivity of pageActivities) {
+          if (!rawActivity?.id) continue;
+          if (!activitiesById.has(rawActivity.id)) {
+            activitiesById.set(rawActivity.id, normalizeActivity(rawActivity));
+            scannedCount++;
+          }
+        }
+
+        setProgress(`${currentStage} · page ${page}`);
+        if (!pageData?.pageInfo?.hasNextPage) return;
+
+        if (page >= MAX_PAGES_PER_WINDOW) {
+          // too many posts in here. this date range needs to go on a diet.
+          const middle = Math.floor((lower + upper) / 2);
+          if (middle <= lower + 1 || upper <= lower + 2) {
+            throw new Error("AniList has more than 5,000 activities within a one-second time window. Its pagination limit prevents a complete scan of this unusually dense slice.");
+          }
+          setProgress(`${currentStage} · splitting date range`);
+          // little overlap so an activity on the border doesn't fall into the void
+          await scanWindow(source, lower, middle + 1, depth + 1);
+          await scanWindow(source, middle - 1, upper, depth + 1);
+          return;
+        }
+        page++;
+      }
+    }
+
+    function typeLabel(type) {
+      if (type === "TEXT") return "Text post";
+      if (type === "ANIME_LIST") return "Anime update";
+      if (type === "MANGA_LIST") return "Manga update";
+      if (type === "MESSAGE") return "Message";
+      return "Activity";
+    }
+
+    // dates...
+    function formatDate(timestamp) {
+      if (!timestamp) return "Date unavailable";
+      return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(timestamp * 1000));
+    }
+
+    // please do not make a 900 line post take over the whole page, thanks
+    function safeText(value, maxLength = 180) {
+      const text = String(value || "").trim();
+      return text.length > maxLength ? `${text.slice(0, maxLength).trimEnd()}…` : text;
+    }
+
+    // DRUMROLL. somebody's about to become popular.
+    function renderResults() {
+      // sort by likes first, then newest if two posts are fighting over first place
+      const all = [...activitiesById.values()].sort((a, b) => b.likes - a.likes || b.createdAt - a.createdAt);
+      const top = all.slice(0, 10);
+      const totalLikes = all.reduce((sum, item) => sum + item.likes, 0);
+      const highest = all[0]?.likes || 0;
+
+      elements.statActivities.textContent = all.length.toLocaleString();
+      elements.statLikes.textContent = totalLikes.toLocaleString();
+      elements.statHighest.textContent = highest.toLocaleString();
+
+      const winner = top[0];
+      if (!winner) {
+        elements.winnerCard.innerHTML = `<div class="empty">No activities were found for this account.</div>`;
+        elements.leaderboardRows.innerHTML = `<div class="empty">Nothing to rank yet.</div>`;
+      } else {
+        const winnerPreview = winner.isPrivate ? "Private message content is hidden." : safeText(winner.preview, 500);
+        elements.winnerCard.innerHTML = `
+          <div class="winner-top"><span class="winner-label">Most liked</span><span class="like-number">♥ ${winner.likes.toLocaleString()} likes</span></div>
+          <span class="activity-type">${typeLabel(winner.type)}</span>
+          <div class="activity-preview"></div>
+          <div class="activity-meta"><span>${formatDate(winner.createdAt)}</span><span>${winner.secondary || ""}</span><span>Activity #${winner.id}</span></div>
+          <div style="margin-top:14px;"><a class="activity-link" href="${winner.siteUrl}" target="_blank" rel="noopener noreferrer">Open activity on AniList ↗</a></div>
+        `;
+        elements.winnerCard.querySelector(".activity-preview").textContent = winnerPreview;
+
+        elements.leaderboardRows.innerHTML = "";
+        for (const [index, item] of top.entries()) {
+          const row = document.createElement("div");
+          row.className = "rank-row";
+          const preview = item.isPrivate ? "Private message content hidden" : safeText(item.preview, 105);
+          row.innerHTML = `
+            <div class="rank-number">${index + 1}</div>
+            <div class="rank-main">
+              <div class="rank-topline"><span class="activity-type">${typeLabel(item.type)}</span><a class="activity-link" href="${item.siteUrl}" target="_blank" rel="noopener noreferrer">Open ↗</a></div>
+              <div class="rank-preview"></div>
+            </div>
+            <div class="rank-right"><div class="rank-likes">♥ ${item.likes.toLocaleString()}</div><div class="rank-date">${formatDate(item.createdAt)}</div></div>
+          `;
+          row.querySelector(".rank-preview").textContent = preview;
+          elements.leaderboardRows.appendChild(row);
+        }
+      }
+
+      elements.results.classList.add("visible");
+    }
+
+    // time to rummage through the activity cupboard.
+    async function startScan() {
+      if (!viewer || scanController) return;
+      activitiesById = new Map();
+      scannedCount = 0;
+      totalPages = 0;
+      currentStage = "Scanning your activities";
+      lastRequestAt = 0;
+      hideNotice();
+      elements.results.classList.remove("visible");
+      elements.scanButton.disabled = true;
+      elements.stopButton.classList.remove("hidden");
+      elements.progressArea.classList.add("visible");
+      scanController = new AbortController();
+      // unix time starts in 1970. apparently. let's just use zero for the old end.
+      const now = Math.floor(Date.now() / 1000) + 60;
+      const oldest = 0;
+
+      try {
+        setProgress("Scanning activities…");
+        await scanWindow({ kind: "user", id: viewer.id }, oldest, now);
+
+        // messages are optional because some people would rather not scan them. fair.
+        if (elements.includeMessages.checked) {
+          currentStage = "Scanning messages you sent";
+          setProgress("Scanning messages…");
+          await scanWindow({ kind: "messenger", id: viewer.id }, oldest, now);
+        }
+
+        renderResults();
+        showNotice(`Done. ${scannedCount.toLocaleString()} activities.`, "info");
+        setProgress("Done");
+      } catch (error) {
+        // something went sideways. split normal errors from the big red stop button.
+        if (error.name === "AbortError") {
+          showNotice("Scan stopped. Results weren't saved.", "warning");
+          elements.results.classList.remove("visible");
+        } else {
+          showNotice(error.message, "error");
+          if (scannedCount > 0) {
+            renderResults();
+          }
+        }
+      } finally {
+        scanController = null;
+        elements.scanButton.disabled = false;
+        elements.stopButton.classList.add("hidden");
+        elements.progressStats.textContent = `${scannedCount.toLocaleString()} activities · ${totalPages.toLocaleString()} pages`;
+      }
+    }
+
+    // emergency brake. vroom but backwards.
+    function stopScan() {
+      if (scanController) scanController.abort();
+    }
+
+
+    // a tiny light switch
+    function setTheme(theme) {
+      // user picked light or dark okay
+      const chosen = theme === "light" ? "light" : "dark";
+      document.body.dataset.theme = chosen;
+      elements.themeButton.textContent = chosen === "dark" ? "☀" : "☾";
+      elements.themeButton.setAttribute("aria-label", chosen === "dark" ? "Switch to light mode" : "Switch to dark mode");
+      elements.themeButton.title = chosen === "dark" ? "Switch to light mode" : "Switch to dark mode";
+      try { localStorage.setItem(THEME_KEY, chosen); } catch (e) {}
+    }
+
+    elements.themeButton.addEventListener("click", () => {
+      setTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
+    });
+    let savedTheme = "dark";
+    try { savedTheme = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) {}
+    setTheme(savedTheme);
+
+    elements.loginButton.addEventListener("click", beginAuthorization);
+    elements.logoutButton.addEventListener("click", logout);
+    elements.scanButton.addEventListener("click", startScan);
+    elements.stopButton.addEventListener("click", stopScan);
+
+    // yes, there is an entire tiny biography for clicking one name. naturally.
+    const authorDialog = document.getElementById("authorDialog");
+    document.getElementById("authorButton").addEventListener("click", () => authorDialog.showModal());
+    document.getElementById("authorClose").addEventListener("click", () => authorDialog.close());
+    authorDialog.addEventListener("click", event => {
+      if (event.target === authorDialog) authorDialog.close();
+    });
+
+    // anilist puts the token in the url after login. bit weird. moving on.
+    const oauthResponse = readOAuthResponse();
+    if (oauthResponse.token) {
+      accessToken = oauthResponse.token;
+      sessionStorage.setItem(TOKEN_KEY, oauthResponse.token);
+    }
+
+    if (accessToken) {
+      loadViewer();
+    } else {
+      if (oauthResponse.error) showAuthNotice("AniList authorization was not completed. You can try again whenever you're ready.", "warning");
+    }
+
+    // i hope it works. if it doesn't, blame anilist. or me. probably me.
+  </script>
+</body>
+</html>
