@@ -325,6 +325,8 @@
             <div class="stat-card"><span id="statActivities" class="stat-value">0</span><span class="stat-label">activities</span></div>
             <div class="stat-card"><span id="statLikes" class="stat-value">0</span><span class="stat-label">total likes</span></div>
             <div class="stat-card"><span id="statHighest" class="stat-value">0</span><span class="stat-label">most likes</span></div>
+            <div class="stat-card"><span id="statAverage" class="stat-value">0.0</span><span class="stat-label">avg. likes/activity</span></div>
+            <div class="stat-card"><span id="statOldest" class="stat-value">—</span><span class="stat-label">oldest activity</span></div>
           </div>
           <div id="winnerCard" class="panel winner-card"></div>
           <div class="panel leaderboard">
@@ -359,6 +361,7 @@
   </dialog>
 
   <script>
+
     // these are the things that don't change, like the laws of physics or the speed of light.    
     const CLIENT_ID = "59755";
     const THEME_KEY = "likeindex_theme";
@@ -371,25 +374,38 @@
     const elements = {
       authPanel: document.getElementById("authPanel"),
       authNotice: document.getElementById("authNotice"),
+
       themeButton: document.getElementById("themeButton"),
       appPanel: document.getElementById("appPanel"),
+
       loginButton: document.getElementById("loginButton"),
       logoutButton: document.getElementById("logoutButton"),
+
       scanButton: document.getElementById("scanButton"),
       stopButton: document.getElementById("stopButton"),
+
       profileAvatar: document.getElementById("profileAvatar"),
       profileLink: document.getElementById("profileLink"),
       includeMessages: document.getElementById("includeMessages"),
+
       progressArea: document.getElementById("progressArea"),
       progressLabel: document.getElementById("progressLabel"),
       progressStats: document.getElementById("progressStats"),
+
       notice: document.getElementById("notice"),
       results: document.getElementById("results"),
+
       statActivities: document.getElementById("statActivities"),
+
       statLikes: document.getElementById("statLikes"),
       statHighest: document.getElementById("statHighest"),
+      statAverage: document.getElementById("statAverage"),
+      statOldest: document.getElementById("statOldest"),
+
       winnerCard: document.getElementById("winnerCard"),
+
       leaderboardRows: document.getElementById("leaderboardRows"),
+
       scanDateLabel: document.getElementById("scanDateLabel")
     };
 
@@ -401,10 +417,11 @@
     let totalPages = 0;
     let scannedCount = 0;
     let currentStage = "";
+
     // a map so we don't count the same activity twice
     let activitiesById = new Map();
 
-    // graphql, my old enemy. at least it has curly braces.
+    // graphql, at least it has curly braces.
     const VIEWER_QUERY = `
       query {
         Viewer {
@@ -417,6 +434,7 @@
     `;
 
     // asking for all the activity flavours. give me the whole buffet.
+
     const ACTIVITIES_QUERY = `
       query LikeIndexActivities(
         $page: Int!
@@ -426,6 +444,7 @@
         $createdAtGreater: Int
         $createdAtLesser: Int
       ) {
+        
         Page(page: $page, perPage: $perPage) {
           pageInfo { hasNextPage }
           activities(
@@ -435,6 +454,7 @@
             createdAt_lesser: $createdAtLesser
             sort: [ID_DESC]
           ) {
+
             ... on TextActivity {
               id
               type
@@ -444,6 +464,7 @@
               text(asHtml: false)
               user { id name }
             }
+
             ... on ListActivity {
               id
               type
@@ -458,6 +479,7 @@
                 title { userPreferred }
               }
             }
+
             ... on MessageActivity {
               id
               type
@@ -468,6 +490,7 @@
               message(asHtml: false)
               messenger { id name }
               recipient { id name }
+
             }
           }
         }
@@ -475,34 +498,41 @@
     `;
 
     function showNotice(message, type = "info") {
+
       elements.notice.textContent = message;
       elements.notice.className = `notice visible ${type}`;
     }
 
     function showAuthNotice(message, type = "info") {
+
       elements.authNotice.textContent = message;
       elements.authNotice.className = `notice visible ${type}`;
     }
 
     function hideAuthNotice() {
+
       elements.authNotice.textContent = "";
       elements.authNotice.className = "notice";
     }
 
     // make the little error box go away. shoo.
     function hideNotice() {
+
       elements.notice.textContent = "";
       elements.notice.className = "notice";
     }
 
     function setProgress(label) {
+
       elements.progressArea.classList.add("visible");
       elements.progressLabel.textContent = label;
       elements.progressStats.textContent = `${scannedCount.toLocaleString()} scanned · ${totalPages.toLocaleString()} pages`;
     }
 
-    // nap time. very important. do not wake it up too early.
+    // nap time. do not wake it up too early.
+
     function sleep(ms, signal) {
+
       return new Promise((resolve, reject) => {
         if (signal?.aborted) return reject(new DOMException("Scan stopped.", "AbortError"));
         const cleanup = () => signal?.removeEventListener("abort", onAbort);
@@ -512,23 +542,30 @@
           cleanup();
           reject(new DOMException("Scan stopped.", "AbortError"));
         };
+
         signal?.addEventListener("abort", onAbort, { once: true });
       });
     }
 
     // anilist gets grumpy when we poke it too fast. honestly, relatable.
+
     async function waitForRequestSlot(signal) {
+
       const wait = Math.max(0, REQUEST_GAP_MS - (Date.now() - lastRequestAt));
       if (wait) await sleep(wait, signal);
     }
 
     // one request at a time. we are polite guests in anilist's house.
+
     async function apiRequest(query, variables = {}, signal) {
+
       await waitForRequestSlot(signal);
       lastRequestAt = Date.now();
       let response;
       try {
+
         // put the little authorization hat on if we actually have a token
+
         response = await fetch(API_URL, {
           method: "POST",
           headers: {
@@ -536,9 +573,11 @@
             "Accept": "application/json",
             ...(accessToken ? { "Authorization": `Bearer ${accessToken}` } : {})
           },
+
           body: JSON.stringify({ query, variables }),
           signal
         });
+
       } catch (error) {
         if (error.name === "AbortError") throw error;
         throw new Error("Could not connect to AniList. Check your internet connection and try again.");
@@ -563,11 +602,13 @@
     }
 
     function readOAuthResponse() {
+
       if (!location.hash) return { token: null, error: null };
       const params = new URLSearchParams(location.hash.slice(1));
       const token = params.get("access_token");
       const error = params.get("error");
       if (token || error) {
+
         // get this token out of the url
         history.replaceState(null, document.title, location.pathname + location.search);
       }
@@ -575,6 +616,7 @@
     }
 
     function beginAuthorization() {
+
       if (!CLIENT_ID || CLIENT_ID === "59755") {
       const authUrl = new URL("https://anilist.co/api/v2/oauth/authorize");
       authUrl.searchParams.set("client_id", CLIENT_ID);
@@ -584,7 +626,9 @@
   }
 
     // checking who showed up with the token.
+
     async function loadViewer() {
+
       try {
         const data = await apiRequest(VIEWER_QUERY);
         viewer = data.Viewer;
@@ -594,41 +638,53 @@
         sessionStorage.removeItem(TOKEN_KEY);
         accessToken = null;
         viewer = null;
+
         elements.appPanel.classList.add("hidden");
         elements.authPanel.classList.remove("hidden");
         showAuthNotice(error.message, "error");
+
       }
     }
 
     function showApp() {
+
       elements.authPanel.classList.add("hidden");
       elements.appPanel.classList.remove("hidden");
+
       elements.profileLink.href = viewer.siteUrl || `https://anilist.co/user/${encodeURIComponent(viewer.name)}/`;
       elements.profileLink.textContent = `@${viewer.name}`;
       elements.profileAvatar.src = viewer.avatar?.medium || "";
       elements.profileAvatar.alt = `${viewer.name}'s avatar`;
+
       hideNotice();
       hideAuthNotice();
     }
 
     // bye bye
+
     function logout() {
+
       stopScan();
       sessionStorage.removeItem(TOKEN_KEY);
       accessToken = null;
       viewer = null;
       activitiesById.clear();
+
       elements.appPanel.classList.add("hidden");
       elements.authPanel.classList.remove("hidden");
+
       elements.progressArea.classList.remove("visible");
       elements.results.classList.remove("visible");
+
       hideNotice();
       hideAuthNotice();
     }
 
-    // API soup goes in here. hopefully it comes out as a normal object.
+    // API soup goes in here. hopefully it comes out as a normal object
+
     function normalizeActivity(activity) {
-      // private messages stay private. yes we are nosy, but not THAT nosy.
+
+      // private messages stay private
       let kind = "Activity";
       let preview = "";
       let author = "";
@@ -639,12 +695,14 @@
         kind = "Text post";
         preview = activity.text || "(Empty text activity)";
         author = activity.user?.name || viewer.name;
+
       } else if (activity.type === "ANIME_LIST" || activity.type === "MANGA_LIST") {
         kind = activity.type === "ANIME_LIST" ? "Anime update" : "Manga update";
         const mediaTitle = activity.media?.title?.userPreferred || "List update";
         const state = activity.status || "updated";
         preview = `${state}${activity.progress ? ` · ${activity.progress}` : ""} — ${mediaTitle}`;
         author = activity.user?.name || viewer.name;
+
       } else if (activity.type === "MESSAGE") {
         kind = "Message";
         isPrivate = Boolean(activity.isPrivate);
@@ -655,6 +713,7 @@
       }
 
       return {
+
         id: activity.id,
         type: activity.type,
         kind,
@@ -665,16 +724,19 @@
         likes: Number(activity.likeCount) || 0,
         createdAt: Number(activity.createdAt) || 0,
         siteUrl: activity.siteUrl || `https://anilist.co/activity/${activity.id}`
+
       };
     }
 
     // scan a date range. if it gets chunky, cut it in half like a sandwich.
+
     async function scanWindow(source, lower, upper, depth = 0) {
       const signal = scanController.signal;
       if (depth > 32) throw new Error("The activity history is too dense to split safely. Try again later or contact the project maintainer.");
 
       let page = 1;
       while (true) {
+
         if (signal.aborted) throw new DOMException("Scan stopped.", "AbortError");
         const variables = {
           page,
@@ -684,12 +746,14 @@
           createdAtGreater: lower,
           createdAtLesser: upper
         };
+
         const data = await apiRequest(ACTIVITIES_QUERY, variables, signal);
         totalPages++;
         const pageData = data.Page;
         const pageActivities = pageData?.activities || [];
 
         // add them to the pile. if it's already there, shoo.
+
         for (const rawActivity of pageActivities) {
           if (!rawActivity?.id) continue;
           if (!activitiesById.has(rawActivity.id)) {
@@ -702,13 +766,17 @@
         if (!pageData?.pageInfo?.hasNextPage) return;
 
         if (page >= MAX_PAGES_PER_WINDOW) {
+
           // too many posts in here. this date range needs to go on a diet.
+
           const middle = Math.floor((lower + upper) / 2);
           if (middle <= lower + 1 || upper <= lower + 2) {
             throw new Error("AniList has more than 5,000 activities within a one-second time window. Its pagination limit prevents a complete scan of this unusually dense slice.");
           }
           setProgress(`${currentStage} · splitting date range`);
+
           // little overlap so an activity on the border doesn't fall into the void
+
           await scanWindow(source, lower, middle + 1, depth + 1);
           await scanWindow(source, middle - 1, upper, depth + 1);
           return;
@@ -718,38 +786,65 @@
     }
 
     function typeLabel(type) {
+
       if (type === "TEXT") return "Text post";
       if (type === "ANIME_LIST") return "Anime update";
       if (type === "MANGA_LIST") return "Manga update";
       if (type === "MESSAGE") return "Message";
+
       return "Activity";
     }
 
     // dates...
+
     function formatDate(timestamp) {
       if (!timestamp) return "Date unavailable";
       return new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric" }).format(new Date(timestamp * 1000));
     }
 
     // please do not make a 900 line post take over the whole page, thanks
+
     function safeText(value, maxLength = 180) {
       const text = String(value || "").trim();
       return text.length > maxLength ? `${text.slice(0, maxLength).trimEnd()}…` : text;
     }
 
     // DRUMROLL. somebody's about to become popular.
+
     function renderResults() {
+
       // sort by likes first, then newest if two posts are fighting over first place
+
       const all = [...activitiesById.values()].sort((a, b) => b.likes - a.likes || b.createdAt - a.createdAt);
       const top = all.slice(0, 10);
       const totalLikes = all.reduce((sum, item) => sum + item.likes, 0);
       const highest = all[0]?.likes || 0;
 
+      // maths! my old nemesis. this one's not too bad though.
+
+      const averageLikes = all.length ? totalLikes / all.length : 0;
+
+      // fossil hunting. the oldest timestamp gets a tiny trophy.
+
+      const oldestActivity = all.reduce((oldest, item) => {
+
+        if (!item.createdAt) return oldest;
+        return !oldest || item.createdAt < oldest.createdAt ? item : oldest;
+      }, null);
+
       elements.statActivities.textContent = all.length.toLocaleString();
       elements.statLikes.textContent = totalLikes.toLocaleString();
       elements.statHighest.textContent = highest.toLocaleString();
+      elements.statAverage.textContent = averageLikes.toLocaleString(undefined, {
+
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      });
+
+      elements.statOldest.textContent = oldestActivity ? formatDate(oldestActivity.createdAt) : "—";
 
       const winner = top[0];
+
       if (!winner) {
         elements.winnerCard.innerHTML = `<div class="empty">No activities were found for this account.</div>`;
         elements.leaderboardRows.innerHTML = `<div class="empty">Nothing to rank yet.</div>`;
@@ -762,9 +857,11 @@
           <div class="activity-meta"><span>${formatDate(winner.createdAt)}</span><span>${winner.secondary || ""}</span><span>Activity #${winner.id}</span></div>
           <div style="margin-top:14px;"><a class="activity-link" href="${winner.siteUrl}" target="_blank" rel="noopener noreferrer">Open activity on AniList ↗</a></div>
         `;
+
         elements.winnerCard.querySelector(".activity-preview").textContent = winnerPreview;
 
         elements.leaderboardRows.innerHTML = "";
+
         for (const [index, item] of top.entries()) {
           const row = document.createElement("div");
           row.className = "rank-row";
@@ -779,6 +876,7 @@
           `;
           row.querySelector(".rank-preview").textContent = preview;
           elements.leaderboardRows.appendChild(row);
+
         }
       }
 
@@ -786,7 +884,9 @@
     }
 
     // time to rummage through the activity cupboard.
+
     async function startScan() {
+
       if (!viewer || scanController) return;
       activitiesById = new Map();
       scannedCount = 0;
@@ -794,12 +894,16 @@
       currentStage = "Scanning your activities";
       lastRequestAt = 0;
       hideNotice();
+
       elements.results.classList.remove("visible");
       elements.scanButton.disabled = true;
       elements.stopButton.classList.remove("hidden");
       elements.progressArea.classList.add("visible");
+
       scanController = new AbortController();
+
       // unix time starts in 1970. apparently. let's just use zero for the old end.
+
       const now = Math.floor(Date.now() / 1000) + 60;
       const oldest = 0;
 
@@ -808,6 +912,7 @@
         await scanWindow({ kind: "user", id: viewer.id }, oldest, now);
 
         // messages are optional because some people would rather not scan them. fair.
+
         if (elements.includeMessages.checked) {
           currentStage = "Scanning messages you sent";
           setProgress("Scanning messages…");
@@ -818,7 +923,9 @@
         showNotice(`Done. ${scannedCount.toLocaleString()} activities.`, "info");
         setProgress("Done");
       } catch (error) {
+
         // something went sideways. split normal errors from the big red stop button.
+
         if (error.name === "AbortError") {
           showNotice("Scan stopped. Results weren't saved.", "warning");
           elements.results.classList.remove("visible");
@@ -828,7 +935,9 @@
             renderResults();
           }
         }
+
       } finally {
+
         scanController = null;
         elements.scanButton.disabled = false;
         elements.stopButton.classList.add("hidden");
@@ -837,14 +946,17 @@
     }
 
     // emergency brake. vroom but backwards.
+
     function stopScan() {
       if (scanController) scanController.abort();
     }
 
 
     // a tiny light switch
+
     function setTheme(theme) {
       // user picked light or dark okay
+
       const chosen = theme === "light" ? "light" : "dark";
       document.body.dataset.theme = chosen;
       elements.themeButton.textContent = chosen === "dark" ? "☀" : "☾";
@@ -854,18 +966,22 @@
     }
 
     elements.themeButton.addEventListener("click", () => {
+
       setTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
     });
+
     let savedTheme = "dark";
     try { savedTheme = localStorage.getItem(THEME_KEY) || "dark"; } catch (e) {}
     setTheme(savedTheme);
 
     elements.loginButton.addEventListener("click", beginAuthorization);
     elements.logoutButton.addEventListener("click", logout);
+
     elements.scanButton.addEventListener("click", startScan);
     elements.stopButton.addEventListener("click", stopScan);
 
     // yes, there is an entire tiny biography for clicking one name. naturally.
+
     const authorDialog = document.getElementById("authorDialog");
     document.getElementById("authorButton").addEventListener("click", () => authorDialog.showModal());
     document.getElementById("authorClose").addEventListener("click", () => authorDialog.close());
@@ -874,6 +990,7 @@
     });
 
     // anilist puts the token in the url after login. bit weird. moving on.
+
     const oauthResponse = readOAuthResponse();
     if (oauthResponse.token) {
       accessToken = oauthResponse.token;
@@ -887,6 +1004,9 @@
     }
 
     // i hope it works. if it doesn't, blame anilist. or me. probably me.
+
   </script>
+
 </body>
+
 </html>
