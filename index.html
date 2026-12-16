@@ -1,4 +1,6 @@
 <!doctype html>
+<!-- LikeIndex: a tiny detective agency for your AniList activity. -->
+<!-- Please do not feed the scanner after midnight. It gets ideas. -->
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -27,6 +29,13 @@
 
     <section id="authPanel" class="panel auth-panel">
       <button id="loginButton" class="button button-primary button-wide" type="button">Connect AniList</button>
+      <div class="auth-divider"><span>or</span></div>
+      <div class="public-lookup">
+        <label class="public-lookup-label" for="publicUsername">Want to check someone else's profile?</label>
+        <div class="public-lookup-row">
+          <input id="publicUsername" class="username-input" type="text" maxlength="30" autocomplete="off" spellcheck="false" placeholder="username">
+          <button id="publicScanButton" class="button button-secondary" type="button">Scan profile</button>
+      </div>
       <div id="authNotice" class="notice" role="status"></div>
     </section>
 
@@ -46,7 +55,7 @@
           <div class="scan-options">
             <label class="check-row" for="includeMessages">
               <input id="includeMessages" type="checkbox" checked>
-              <span>Include messages sent to other users</span>
+              <span id="includeMessagesLabel">Include messages sent to other users</span>
             </label>
           </div>
           <div class="scan-actions">
@@ -122,12 +131,15 @@
       themeButton: document.getElementById("themeButton"),
       appPanel: document.getElementById("appPanel"),
       loginButton: document.getElementById("loginButton"),
+      publicUsername: document.getElementById("publicUsername"),
+      publicScanButton: document.getElementById("publicScanButton"),
       logoutButton: document.getElementById("logoutButton"),
       scanButton: document.getElementById("scanButton"),
       stopButton: document.getElementById("stopButton"),
       profileAvatar: document.getElementById("profileAvatar"),
       profileLink: document.getElementById("profileLink"),
       includeMessages: document.getElementById("includeMessages"),
+      includeMessagesLabel: document.getElementById("includeMessagesLabel"),
       progressArea: document.getElementById("progressArea"),
       progressLabel: document.getElementById("progressLabel"),
       progressStats: document.getElementById("progressStats"),
@@ -147,6 +159,7 @@
     // okay, globals. the junk drawer of javascript.
     let accessToken = sessionStorage.getItem(TOKEN_KEY);
     let viewer = null;
+    let publicMode = false;
     let scanController = null;
     let lastRequestAt = 0;
     let totalPages = 0;
@@ -159,6 +172,18 @@
     const VIEWER_QUERY = `
       query {
         Viewer {
+          id
+          name
+          siteUrl
+          avatar { medium }
+        }
+      }
+    `;
+
+    // looking up a username. no password, no secret handshake, just a name.
+    const PUBLIC_USER_QUERY = `
+      query LikeIndexPublicUser($name: String!) {
+        User(name: $name) {
           id
           name
           siteUrl
@@ -285,7 +310,7 @@
           headers: {
             "Content-Type": "application/json",
             "Accept": "application/json",
-            ...(accessToken ? { "Authorization": `Bearer ${accessToken}` } : {})
+            ...(accessToken && !publicMode ? { "Authorization": `Bearer ${accessToken}` } : {})
           },
           body: JSON.stringify({ query, variables }),
           signal
@@ -334,6 +359,40 @@
     }
   }
 
+    // a little username lookup for people who prefer to keep their account to themselves.
+    async function beginPublicScan() {
+      const username = elements.publicUsername.value.trim();
+      if (!username) {
+        showAuthNotice("The username box is empty. It can't guess. It barely passed maths.", "warning");
+        elements.publicUsername.focus();
+        return;
+      }
+
+      elements.publicScanButton.disabled = true;
+      elements.publicScanButton.textContent = "Looking...";
+      elements.loginButton.disabled = true;
+      hideAuthNotice();
+
+      try {
+        const data = await apiRequest(PUBLIC_USER_QUERY, { name: username });
+        const target = data.User;
+        if (!target) throw new Error(`Couldn't find an AniList user named "${username}". Check the spelling?`);
+
+        viewer = target;
+        publicMode = true;
+        showApp();
+        await startScan();
+      } catch (error) {
+        viewer = null;
+        publicMode = false;
+        showAuthNotice(error.message, "error");
+      } finally {
+        elements.publicScanButton.disabled = false;
+        elements.publicScanButton.textContent = "Scan profile";
+        elements.loginButton.disabled = false;
+      }
+    }
+
     // checking who showed up with the token.
     async function loadViewer() {
       try {
@@ -358,6 +417,15 @@
       elements.profileLink.textContent = `@${viewer.name}`;
       elements.profileAvatar.src = viewer.avatar?.medium || "";
       elements.profileAvatar.alt = `${viewer.name}'s avatar`;
+
+      // public lookups get the no-login treatment. private messages stay out of it.
+      elements.logoutButton.textContent = publicMode ? "Change user" : "Log out";
+      elements.includeMessages.disabled = publicMode;
+      elements.includeMessagesLabel.textContent = publicMode
+        ? "Messages aren't included in public scans"
+        : "Include messages sent to other users";
+      if (publicMode) elements.includeMessages.checked = false;
+
       hideNotice();
       hideAuthNotice();
     }
@@ -368,6 +436,11 @@
       sessionStorage.removeItem(TOKEN_KEY);
       accessToken = null;
       viewer = null;
+      publicMode = false;
+      elements.logoutButton.textContent = "Log out";
+      elements.includeMessages.disabled = false;
+      elements.includeMessages.checked = true;
+      elements.includeMessagesLabel.textContent = "Include messages sent to other users";
       activitiesById.clear();
       elements.appPanel.classList.add("hidden");
       elements.authPanel.classList.remove("hidden");
@@ -565,7 +638,7 @@
       activitiesById = new Map();
       scannedCount = 0;
       totalPages = 0;
-      currentStage = "Scanning your activities";
+      currentStage = publicMode ? `Scanning @${viewer.name}'s public activities` : "Scanning your activities";
       lastRequestAt = 0;
       hideNotice();
       elements.results.classList.remove("visible");
@@ -582,14 +655,16 @@
         await scanWindow({ kind: "user", id: viewer.id }, oldest, now);
 
         // messages are optional because some people would rather not scan them. fair.
-        if (elements.includeMessages.checked) {
+        if (!publicMode && elements.includeMessages.checked) {
           currentStage = "Scanning messages you sent";
           setProgress("Scanning messages…");
           await scanWindow({ kind: "messenger", id: viewer.id }, oldest, now);
         }
 
         renderResults();
-        showNotice(`Done. ${scannedCount.toLocaleString()} activities.`, "info");
+        showNotice(publicMode
+          ? `Done. ${scannedCount.toLocaleString()} public activities from @${viewer.name}.`
+          : `Done. ${scannedCount.toLocaleString()} activities.`, "info");
         setProgress("Done");
       } catch (error) {
         // something went sideways. split normal errors from the big red stop button.
@@ -635,6 +710,10 @@
     setTheme(savedTheme);
 
     elements.loginButton.addEventListener("click", beginAuthorization);
+    elements.publicScanButton.addEventListener("click", beginPublicScan);
+    elements.publicUsername.addEventListener("keydown", event => {
+      if (event.key === "Enter") beginPublicScan();
+    });
     elements.logoutButton.addEventListener("click", logout);
     elements.scanButton.addEventListener("click", startScan);
     elements.stopButton.addEventListener("click", stopScan);
